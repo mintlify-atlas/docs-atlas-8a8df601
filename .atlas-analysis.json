@@ -1,0 +1,65 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "aFileChooser",
+  "projectDescription": "Android library that provides a file explorer to let users select files on external storage.",
+  "theme": "palm",
+  "primaryColor": "#4CAF50",
+  "lightColor": "#81C784",
+  "darkColor": "#388E3C",
+  "navigation": {
+    "groups": [
+      {
+        "group": "Getting Started",
+        "pages": [
+          "introduction",
+          "installation",
+          "quickstart"
+        ]
+      },
+      {
+        "group": "Core Concepts",
+        "pages": [
+          "concepts/file-chooser-activity",
+          "concepts/storage-access-framework",
+          "concepts/file-utils"
+        ]
+      },
+      {
+        "group": "API Reference",
+        "pages": [
+          "api/file-chooser-activity",
+          "api/file-list-fragment",
+          "api/file-utils",
+          "api/local-storage-provider"
+        ]
+      },
+      {
+        "group": "Guides",
+        "pages": [
+          "guides/manifest-setup",
+          "guides/handling-file-selection",
+          "guides/mime-types",
+          "guides/migration"
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Full file explorer UI for Android devices",
+    "Intent-based file selection with GET_CONTENT support",
+    "Storage Access Framework integration (API 19+)",
+    "MIME type detection and filtering",
+    "File path extraction from various URI types",
+    "Support for Android API 7+"
+  ],
+  "publicApiSurface": [
+    "FileChooserActivity",
+    "FileListFragment",
+    "FileUtils.createGetContentIntent()",
+    "FileUtils.getPath(Context, Uri)",
+    "FileUtils.getFile(Context, Uri)",
+    "FileUtils.getMimeType(File)",
+    "FileUtils.isLocal(String)",
+    "LocalStorageProvider"
+  ]
+}
