@@ -1,0 +1,364 @@
+---
+title: 'LocalStorageProvider'
+description: 'DocumentProvider implementation for accessing local storage through the Storage Access Framework'
+---
+
+## Overview
+
+`LocalStorageProvider` is a custom `DocumentsProvider` that exposes the device's local storage through Android's Storage Access Framework (SAF). This allows apps to browse and select files from internal storage using the standard Android document picker interface.
+
+**Package:** `com.ianhanniballake.localstorage`
+
+**Extends:** `android.provider.DocumentsProvider`
+
+**Minimum API Level:** 19 (KitKat) - Storage Access Framework requirement
+
+## Constants
+
+### AUTHORITY
+
+```java
+public static final String AUTHORITY = "com.ianhanniballake.localstorage.documents"
+```
+
+The content provider authority used to identify this provider in URIs and manifest declarations.
+
+**Usage in AndroidManifest.xml:**
+```xml
+<provider
+    android:name="com.ianhanniballake.localstorage.LocalStorageProvider"
+    android:authorities="com.ianhanniballake.localstorage.documents"
+    android:exported="true"
+    android:grantUriPermissions="true"
+    android:permission="android.permission.MANAGE_DOCUMENTS">
+    <intent-filter>
+        <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+    </intent-filter>
+</provider>
+```
+
+## Projection Constants
+
+### DEFAULT_ROOT_PROJECTION
+
+```java
+private final static String[] DEFAULT_ROOT_PROJECTION = new String[] {
+    Root.COLUMN_ROOT_ID,
+    Root.COLUMN_FLAGS,
+    Root.COLUMN_TITLE,
+    Root.COLUMN_DOCUMENT_ID,
+    Root.COLUMN_ICON,
+    Root.COLUMN_AVAILABLE_BYTES
+}
+```
+
+Default columns returned for root queries (excludes `Root.COLUMN_MIME_TYPES`).
+
+### DEFAULT_DOCUMENT_PROJECTION
+
+```java
+private final static String[] DEFAULT_DOCUMENT_PROJECTION = new String[] {
+    Document.COLUMN_DOCUMENT_ID,
+    Document.COLUMN_DISPLAY_NAME,
+    Document.COLUMN_FLAGS,
+    Document.COLUMN_MIME_TYPE,
+    Document.COLUMN_SIZE,
+    Document.COLUMN_LAST_MODIFIED
+}
+```
+
+Default columns returned for document queries (excludes `Document.COLUMN_ICON` and `Document.COLUMN_SUMMARY`).
+
+## DocumentsProvider Implementation
+
+### onCreate
+
+```java
+@Override
+public boolean onCreate()
+```
+
+Initializes the provider.
+
+**Returns:** `true` to indicate successful initialization
+
+### queryRoots
+
+```java
+@Override
+public Cursor queryRoots(final String[] projection) throws FileNotFoundException
+```
+
+Returns the storage roots exposed by this provider. Currently exposes external storage as a single root.
+
+<ParamField path="projection" type="String[]">
+  The list of columns to include in the cursor, or null for default projection
+</ParamField>
+
+**Returns:** A cursor with one row representing the external storage root
+
+**Root Properties:**
+- **Root ID:** Absolute path to external storage directory
+- **Document ID:** Same as root ID
+- **Title:** "Internal Storage" (from `R.string.internal_storage`)
+- **Flags:** `FLAG_LOCAL_ONLY | FLAG_SUPPORTS_CREATE`
+- **Icon:** `R.drawable.ic_provider`
+- **Available Bytes:** Free space on external storage
+
+### queryDocument
+
+```java
+@Override
+public Cursor queryDocument(final String documentId, final String[] projection) 
+    throws FileNotFoundException
+```
+
+Returns metadata for a single document (file or directory).
+
+<ParamField path="documentId" type="String">
+  The document ID (absolute file path)
+</ParamField>
+
+<ParamField path="projection" type="String[]">
+  The list of columns to include, or null for default projection
+</ParamField>
+
+**Returns:** A cursor with one row containing the document's metadata
+
+### queryChildDocuments
+
+```java
+@Override
+public Cursor queryChildDocuments(final String parentDocumentId, 
+    final String[] projection, final String sortOrder) throws FileNotFoundException
+```
+
+Returns the children of a directory, excluding hidden files (those starting with ".").
+
+<ParamField path="parentDocumentId" type="String">
+  The parent directory's document ID (absolute path)
+</ParamField>
+
+<ParamField path="projection" type="String[]">
+  The list of columns to include, or null for default projection
+</ParamField>
+
+<ParamField path="sortOrder" type="String">
+  Sort order (currently not implemented)
+</ParamField>
+
+**Returns:** A cursor containing metadata for all non-hidden files and directories in the parent directory
+
+### getDocumentType
+
+```java
+@Override
+public String getDocumentType(final String documentId) throws FileNotFoundException
+```
+
+Returns the MIME type of a document.
+
+<ParamField path="documentId" type="String">
+  The document ID (absolute file path)
+</ParamField>
+
+**Returns:** 
+- `Document.MIME_TYPE_DIR` for directories
+- MIME type based on file extension for files
+- `application/octet-stream` if MIME type cannot be determined
+
+### openDocument
+
+```java
+@Override
+public ParcelFileDescriptor openDocument(final String documentId, final String mode,
+    final CancellationSignal signal) throws FileNotFoundException
+```
+
+Opens a document for reading or writing.
+
+<ParamField path="documentId" type="String">
+  The document ID (absolute file path)
+</ParamField>
+
+<ParamField path="mode" type="String">
+  The access mode (e.g., "r", "w", "rw")
+</ParamField>
+
+<ParamField path="signal" type="CancellationSignal">
+  Signal to cancel the operation
+</ParamField>
+
+**Returns:** A `ParcelFileDescriptor` for the file opened in the requested mode
+
+**Mode Handling:**
+- If mode contains 'w': opens as `MODE_READ_WRITE`
+- Otherwise: opens as `MODE_READ_ONLY`
+
+### createDocument
+
+```java
+@Override
+public String createDocument(final String parentDocumentId, final String mimeType,
+    final String displayName) throws FileNotFoundException
+```
+
+Creates a new file in the specified directory.
+
+<ParamField path="parentDocumentId" type="String">
+  The parent directory's document ID (absolute path)
+</ParamField>
+
+<ParamField path="mimeType" type="String">
+  The MIME type of the file to create (currently not used)
+</ParamField>
+
+<ParamField path="displayName" type="String">
+  The name of the file to create
+</ParamField>
+
+**Returns:** The document ID (absolute path) of the newly created file, or `null` if creation failed
+
+### deleteDocument
+
+```java
+@Override
+public void deleteDocument(final String documentId) throws FileNotFoundException
+```
+
+Deletes a document (file or directory).
+
+<ParamField path="documentId" type="String">
+  The document ID (absolute file path) to delete
+</ParamField>
+
+### openDocumentThumbnail
+
+```java
+@Override
+public AssetFileDescriptor openDocumentThumbnail(final String documentId, 
+    final Point sizeHint, final CancellationSignal signal) 
+    throws FileNotFoundException
+```
+
+Generates and returns a thumbnail for an image file.
+
+<ParamField path="documentId" type="String">
+  The document ID (absolute file path) - assumed to be an image
+</ParamField>
+
+<ParamField path="sizeHint" type="Point">
+  Hint for the desired thumbnail size
+</ParamField>
+
+<ParamField path="signal" type="CancellationSignal">
+  Signal to cancel the operation
+</ParamField>
+
+**Returns:** An `AssetFileDescriptor` for a PNG thumbnail, or `null` if generation failed
+
+**Thumbnail Generation:**
+- Maximum size: 2x the size hint
+- Uses efficient bitmap sampling to reduce memory usage
+- Caches the thumbnail in a temporary file
+- Format: PNG with 90% quality
+
+## Helper Methods
+
+### includeFile
+
+```java
+private void includeFile(final MatrixCursor result, final File file) 
+    throws FileNotFoundException
+```
+
+Adds a file's metadata to a cursor result.
+
+<ParamField path="result" type="MatrixCursor">
+  The cursor to add the row to
+</ParamField>
+
+<ParamField path="file" type="File">
+  The file to add metadata for
+</ParamField>
+
+**Document Metadata Added:**
+- **Document ID:** Absolute file path
+- **Display Name:** File name
+- **MIME Type:** Determined by file extension
+- **Flags:** 
+  - `FLAG_SUPPORTS_DELETE | FLAG_SUPPORTS_WRITE` if writable
+  - `FLAG_SUPPORTS_THUMBNAIL` for image files
+- **Size:** File length in bytes
+- **Last Modified:** Last modified timestamp
+
+## Document ID Format
+
+This provider uses **absolute file paths** as document IDs. For example:
+- `/storage/emulated/0/Download/file.pdf`
+- `/storage/emulated/0/Pictures/photo.jpg`
+
+This makes it easy to convert between document IDs and File objects.
+
+## Supported Features
+
+### Root Capabilities
+- Local-only access (no cloud sync)
+- File creation support
+- Shows available storage space
+
+### Document Capabilities
+- Reading files
+- Writing files
+- Deleting files
+- Thumbnail generation for images
+- Automatic MIME type detection
+
+### Limitations
+- Hidden files (starting with ".") are not shown
+- No support for multiple roots (only external storage)
+- No custom sorting in `queryChildDocuments`
+- Thumbnail generation only works for image files
+
+## Usage Example
+
+### Accessing Through Storage Access Framework
+
+```java
+// Open document picker with LocalStorageProvider available
+Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+intent.addCategory(Intent.CATEGORY_OPENABLE);
+intent.setType("*/*");
+startActivityForResult(intent, REQUEST_CODE);
+
+// Handle result
+@Override
+protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    if (resultCode == RESULT_OK) {
+        Uri uri = data.getData();
+        // uri might be from LocalStorageProvider
+        // e.g., content://com.ianhanniballake.localstorage.documents/document/...
+        
+        if (FileUtils.isLocalStorageDocument(uri)) {
+            // This is from LocalStorageProvider
+            String path = DocumentsContract.getDocumentId(uri);
+            // path is the absolute file path
+        }
+    }
+}
+```
+
+### Creating a New File
+
+```java
+Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+intent.addCategory(Intent.CATEGORY_OPENABLE);
+intent.setType("text/plain");
+intent.putExtra(Intent.EXTRA_TITLE, "newfile.txt");
+startActivityForResult(intent, CREATE_REQUEST_CODE);
+```
+
+## See Also
+
+- [FileUtils](/api/file-utils) - Contains `isLocalStorageDocument()` for detecting URIs from this provider
+- [Android DocumentsProvider Documentation](https://developer.android.com/reference/android/provider/DocumentsProvider)

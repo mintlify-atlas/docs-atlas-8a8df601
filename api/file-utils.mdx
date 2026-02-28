@@ -1,0 +1,521 @@
+---
+title: 'FileUtils'
+description: 'Utility class providing file path resolution, MIME type detection, and Android Uri handling'
+---
+
+## Overview
+
+`FileUtils` is a utility class that provides static methods for working with files and URIs in Android. It handles path extraction from various URI schemes, MIME type detection, file filtering, and Intent creation for file selection.
+
+**Package:** `com.ipaulpro.afilechooser.utils`
+
+**Note:** This class has a private constructor and should only be used through its static methods.
+
+## MIME Type Constants
+
+```java
+public static final String MIME_TYPE_AUDIO = "audio/*"
+public static final String MIME_TYPE_TEXT = "text/*"
+public static final String MIME_TYPE_IMAGE = "image/*"
+public static final String MIME_TYPE_VIDEO = "video/*"
+public static final String MIME_TYPE_APP = "application/*"
+```
+
+Common MIME type wildcards for filtering file types.
+
+### HIDDEN_PREFIX
+
+```java
+public static final String HIDDEN_PREFIX = "."
+```
+
+Prefix used to identify hidden files and directories in Unix-like systems.
+
+## File Path Methods
+
+### getExtension
+
+```java
+public static String getExtension(String uri)
+```
+
+Extracts the file extension from a URI or file name.
+
+<ParamField path="uri" type="String">
+  The URI or filename to extract the extension from
+</ParamField>
+
+**Returns:** Extension including the dot (e.g., `.png`), empty string if no extension, or `null` if input was `null`
+
+**Example:**
+```java
+String ext = FileUtils.getExtension("/path/to/file.jpg"); // Returns ".jpg"
+```
+
+### getPath
+
+```java
+public static String getPath(final Context context, final Uri uri)
+```
+
+Converts a URI to a file path. Handles Storage Access Framework Documents, MediaStore URIs, and file URIs. This is the primary method for converting any Android URI to a usable file path.
+
+<ParamField path="context" type="Context">
+  Android context for content resolver access
+</ParamField>
+
+<ParamField path="uri" type="Uri">
+  The URI to convert to a path
+</ParamField>
+
+**Returns:** The file path as a string, or `null` if the URI cannot be resolved
+
+**Supported URI Types:**
+- DocumentProvider URIs (KitKat+)
+- LocalStorageProvider URIs
+- ExternalStorageProvider URIs
+- DownloadsProvider URIs
+- MediaProvider URIs
+- Content URIs
+- File URIs (`file://`)
+
+**Example:**
+```java
+Uri uri = data.getData();
+String path = FileUtils.getPath(context, uri);
+if (path != null && FileUtils.isLocal(path)) {
+    File file = new File(path);
+    // Use the file
+}
+```
+
+### getFile
+
+```java
+public static File getFile(Context context, Uri uri)
+```
+
+Converts a URI into a `File` object if the URI points to a local file.
+
+<ParamField path="context" type="Context">
+  Android context for content resolver access
+</ParamField>
+
+<ParamField path="uri" type="Uri">
+  The URI to convert
+</ParamField>
+
+**Returns:** A `File` object if the URI points to a local file, or `null` if the URI is unsupported or points to a remote resource
+
+**Example:**
+```java
+Uri uri = data.getData();
+File file = FileUtils.getFile(context, uri);
+if (file != null) {
+    // File is local and accessible
+    String name = file.getName();
+}
+```
+
+### getPathWithoutFilename
+
+```java
+public static File getPathWithoutFilename(File file)
+```
+
+Returns the parent directory of a file, or the directory itself if input is a directory.
+
+<ParamField path="file" type="File">
+  The file to get the parent path from
+</ParamField>
+
+**Returns:** The parent directory as a `File`, or `null` if input was `null`
+
+### getUri
+
+```java
+public static Uri getUri(File file)
+```
+
+Converts a `File` object to a `file://` URI.
+
+<ParamField path="file" type="File">
+  The file to convert
+</ParamField>
+
+**Returns:** A `file://` URI, or `null` if the file was `null`
+
+## MIME Type Methods
+
+### getMimeType (File)
+
+```java
+public static String getMimeType(File file)
+```
+
+Determines the MIME type of a file based on its extension.
+
+<ParamField path="file" type="File">
+  The file to determine the MIME type for
+</ParamField>
+
+**Returns:** The MIME type string (e.g., `image/jpeg`), or `application/octet-stream` if unknown
+
+**Example:**
+```java
+File imageFile = new File("/path/to/photo.jpg");
+String mimeType = FileUtils.getMimeType(imageFile); // Returns "image/jpeg"
+```
+
+### getMimeType (Uri)
+
+```java
+public static String getMimeType(Context context, Uri uri)
+```
+
+Determines the MIME type of a file from its URI.
+
+<ParamField path="context" type="Context">
+  Android context for path resolution
+</ParamField>
+
+<ParamField path="uri" type="Uri">
+  The URI to determine the MIME type for
+</ParamField>
+
+**Returns:** The MIME type string
+
+## URI Type Detection
+
+### isLocal
+
+```java
+public static boolean isLocal(String url)
+```
+
+Checks whether a URL represents a local resource (not HTTP/HTTPS).
+
+<ParamField path="url" type="String">
+  The URL to check
+</ParamField>
+
+**Returns:** `true` if the URL is local (doesn't start with `http://` or `https://`), `false` otherwise
+
+**Example:**
+```java
+boolean local = FileUtils.isLocal("/sdcard/file.txt"); // true
+boolean remote = FileUtils.isLocal("https://example.com/file.txt"); // false
+```
+
+### isMediaUri
+
+```java
+public static boolean isMediaUri(Uri uri)
+```
+
+Checks if a URI is from the MediaStore.
+
+<ParamField path="uri" type="Uri">
+  The URI to check
+</ParamField>
+
+**Returns:** `true` if the URI authority is "media"
+
+### isLocalStorageDocument
+
+```java
+public static boolean isLocalStorageDocument(Uri uri)
+```
+
+Checks if a URI is from the LocalStorageProvider.
+
+<ParamField path="uri" type="Uri">
+  The URI to check
+</ParamField>
+
+**Returns:** `true` if the URI authority matches `LocalStorageProvider.AUTHORITY`
+
+### isExternalStorageDocument
+
+```java
+public static boolean isExternalStorageDocument(Uri uri)
+```
+
+Checks if a URI is from the ExternalStorageProvider.
+
+<ParamField path="uri" type="Uri">
+  The URI to check
+</ParamField>
+
+**Returns:** `true` if the URI authority is `com.android.externalstorage.documents`
+
+### isDownloadsDocument
+
+```java
+public static boolean isDownloadsDocument(Uri uri)
+```
+
+Checks if a URI is from the DownloadsProvider.
+
+<ParamField path="uri" type="Uri">
+  The URI to check
+</ParamField>
+
+**Returns:** `true` if the URI authority is `com.android.providers.downloads.documents`
+
+### isMediaDocument
+
+```java
+public static boolean isMediaDocument(Uri uri)
+```
+
+Checks if a URI is from the MediaProvider (SAF).
+
+<ParamField path="uri" type="Uri">
+  The URI to check
+</ParamField>
+
+**Returns:** `true` if the URI authority is `com.android.providers.media.documents`
+
+### isGooglePhotosUri
+
+```java
+public static boolean isGooglePhotosUri(Uri uri)
+```
+
+Checks if a URI is from Google Photos.
+
+<ParamField path="uri" type="Uri">
+  The URI to check
+</ParamField>
+
+**Returns:** `true` if the URI authority is `com.google.android.apps.photos.content`
+
+## Content Query Methods
+
+### getDataColumn
+
+```java
+public static String getDataColumn(Context context, Uri uri, String selection, String[] selectionArgs)
+```
+
+Retrieves the `_data` column value from a content URI, which typically contains the file path.
+
+<ParamField path="context" type="Context">
+  Android context for content resolver access
+</ParamField>
+
+<ParamField path="uri" type="Uri">
+  The URI to query
+</ParamField>
+
+<ParamField path="selection" type="String">
+  Optional SQL WHERE clause
+</ParamField>
+
+<ParamField path="selectionArgs" type="String[]">
+  Optional selection arguments
+</ParamField>
+
+**Returns:** The value of the `_data` column (file path), or `null` if not found
+
+## Thumbnail Methods
+
+### getThumbnail (File)
+
+```java
+public static Bitmap getThumbnail(Context context, File file)
+```
+
+Retrieves a thumbnail for an image or video file from the MediaStore.
+
+<ParamField path="context" type="Context">
+  Android context
+</ParamField>
+
+<ParamField path="file" type="File">
+  The file to get a thumbnail for
+</ParamField>
+
+**Returns:** A `Bitmap` thumbnail, or `null` if unavailable
+
+**Note:** Should not be called on the UI thread
+
+### getThumbnail (Uri)
+
+```java
+public static Bitmap getThumbnail(Context context, Uri uri)
+```
+
+Retrieves a thumbnail for an image or video URI from the MediaStore.
+
+<ParamField path="context" type="Context">
+  Android context
+</ParamField>
+
+<ParamField path="uri" type="Uri">
+  The URI to get a thumbnail for
+</ParamField>
+
+**Returns:** A `Bitmap` thumbnail, or `null` if unavailable
+
+**Note:** Should not be called on the UI thread
+
+### getThumbnail (Uri with MIME)
+
+```java
+public static Bitmap getThumbnail(Context context, Uri uri, String mimeType)
+```
+
+Retrieves a thumbnail with explicit MIME type specification.
+
+<ParamField path="context" type="Context">
+  Android context
+</ParamField>
+
+<ParamField path="uri" type="Uri">
+  The MediaStore URI
+</ParamField>
+
+<ParamField path="mimeType" type="String">
+  The MIME type of the file
+</ParamField>
+
+**Returns:** A `Bitmap` thumbnail, or `null` if unavailable
+
+**Note:** Only works with MediaStore URIs. Should not be called on the UI thread.
+
+## Utility Methods
+
+### getReadableFileSize
+
+```java
+public static String getReadableFileSize(int size)
+```
+
+Converts a file size in bytes to a human-readable string.
+
+<ParamField path="size" type="int">
+  The file size in bytes
+</ParamField>
+
+**Returns:** Formatted string with appropriate unit (KB, MB, or GB)
+
+**Example:**
+```java
+String size = FileUtils.getReadableFileSize(1536); // Returns "1.5 KB"
+```
+
+### createGetContentIntent
+
+```java
+public static Intent createGetContentIntent()
+```
+
+Creates an Intent for selecting any type of content that can be opened with a `ContentResolver`.
+
+**Returns:** An Intent with action `ACTION_GET_CONTENT`, type `*/*`, and category `CATEGORY_OPENABLE`
+
+**Example:**
+```java
+Intent intent = FileUtils.createGetContentIntent();
+startActivityForResult(Intent.createChooser(intent, "Select a file"), REQUEST_CODE);
+```
+
+## File Filters
+
+### sFileFilter
+
+```java
+public static FileFilter sFileFilter
+```
+
+A `FileFilter` that accepts only regular files (not directories) and excludes hidden files (those starting with ".").
+
+**Example:**
+```java
+File directory = new File("/sdcard/Download");
+File[] files = directory.listFiles(FileUtils.sFileFilter);
+```
+
+### sDirFilter
+
+```java
+public static FileFilter sDirFilter
+```
+
+A `FileFilter` that accepts only directories and excludes hidden directories.
+
+**Example:**
+```java
+File directory = new File("/sdcard");
+File[] subdirs = directory.listFiles(FileUtils.sDirFilter);
+```
+
+## Comparators
+
+### sComparator
+
+```java
+public static Comparator<File> sComparator
+```
+
+A `Comparator<File>` that sorts files alphabetically by name (case-insensitive).
+
+**Example:**
+```java
+List<File> files = Arrays.asList(directory.listFiles());
+Collections.sort(files, FileUtils.sComparator);
+```
+
+## Common Usage Patterns
+
+### Converting Activity Result to File
+
+```java
+@Override
+protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    if (resultCode == RESULT_OK) {
+        Uri uri = data.getData();
+        File file = FileUtils.getFile(this, uri);
+        if (file != null) {
+            // Local file
+            String mimeType = FileUtils.getMimeType(file);
+            long size = file.length();
+        }
+    }
+}
+```
+
+### Getting File Path from URI
+
+```java
+Uri uri = // ... from Intent or elsewhere
+String path = FileUtils.getPath(context, uri);
+if (path != null && FileUtils.isLocal(path)) {
+    // Can access as local file
+    File file = new File(path);
+} else {
+    // Remote file or unsupported URI
+    // Use ContentResolver instead
+}
+```
+
+### Listing Directory Contents
+
+```java
+File directory = new File("/sdcard/Download");
+File[] files = directory.listFiles(FileUtils.sFileFilter);
+File[] dirs = directory.listFiles(FileUtils.sDirFilter);
+
+// Combine and sort
+List<File> allItems = new ArrayList<>();
+if (dirs != null) allItems.addAll(Arrays.asList(dirs));
+if (files != null) allItems.addAll(Arrays.asList(files));
+Collections.sort(allItems, FileUtils.sComparator);
+```
+
+## See Also
+
+- [FileChooserActivity](/api/file-chooser-activity) - Uses FileUtils for URI handling
+- [LocalStorageProvider](/api/local-storage-provider) - Document provider for local storage

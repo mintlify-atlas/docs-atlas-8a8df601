@@ -1,0 +1,237 @@
+---
+title: 'FileListFragment'
+description: 'Fragment that displays a list of files in a given directory path'
+---
+
+## Overview
+
+`FileListFragment` is a `ListFragment` that displays the contents of a directory. It uses Android's Loader framework to asynchronously load file listings and implements a callback interface to notify the parent activity when a file is selected.
+
+**Package:** `com.ipaulpro.afilechooser`
+
+**Extends:** `android.support.v4.app.ListFragment`
+
+**Implements:** `LoaderManager.LoaderCallbacks<List<File>>`
+
+## Callbacks Interface
+
+### Interface Definition
+
+```java
+public interface Callbacks {
+    /**
+     * Called when a file is selected from the list.
+     *
+     * @param file The file selected
+     */
+    public void onFileSelected(File file);
+}
+```
+
+The parent activity must implement this interface to receive file selection events.
+
+<ParamField path="file" type="File">
+  The file or directory that was selected by the user
+</ParamField>
+
+## Public Methods
+
+### newInstance
+
+```java
+public static FileListFragment newInstance(String path)
+```
+
+Factory method to create a new instance of `FileListFragment` with the specified directory path.
+
+<ParamField path="path" type="String">
+  The absolute path of the directory to display
+</ParamField>
+
+**Returns:** A new `FileListFragment` instance configured with the given path
+
+**Usage:**
+```java
+FileListFragment fragment = FileListFragment.newInstance("/sdcard/Download");
+```
+
+## Lifecycle Methods
+
+### onAttach
+
+```java
+@Override
+public void onAttach(Activity activity)
+```
+
+Called when the fragment is attached to an activity. Validates that the activity implements the `Callbacks` interface.
+
+<ParamField path="activity" type="Activity">
+  The activity to which this fragment is attached
+</ParamField>
+
+**Throws:** `ClassCastException` if the activity doesn't implement `FileListFragment.Callbacks`
+
+### onCreate
+
+```java
+@Override
+public void onCreate(Bundle savedInstanceState)
+```
+
+Initializes the fragment, creates the file list adapter, and retrieves the path from arguments. If no path is provided, defaults to external storage directory.
+
+<ParamField path="savedInstanceState" type="Bundle">
+  Saved instance state (if any)
+</ParamField>
+
+### onActivityCreated
+
+```java
+@Override
+public void onActivityCreated(Bundle savedInstanceState)
+```
+
+Sets up the list view, configures the adapter, and initializes the loader to load file data.
+
+<ParamField path="savedInstanceState" type="Bundle">
+  Saved instance state (if any)
+</ParamField>
+
+## List Interaction
+
+### onListItemClick
+
+```java
+@Override
+public void onListItemClick(ListView l, View v, int position, long id)
+```
+
+Handles clicks on list items. Retrieves the file at the clicked position and notifies the callback listener.
+
+<ParamField path="l" type="ListView">
+  The ListView where the click happened
+</ParamField>
+
+<ParamField path="v" type="View">
+  The view within the ListView that was clicked
+</ParamField>
+
+<ParamField path="position" type="int">
+  The position of the view in the list
+</ParamField>
+
+<ParamField path="id" type="long">
+  The row id of the item that was clicked
+</ParamField>
+
+## Loader Callbacks
+
+### onCreateLoader
+
+```java
+@Override
+public Loader<List<File>> onCreateLoader(int id, Bundle args)
+```
+
+Creates a new `FileLoader` to asynchronously load files from the current directory path.
+
+<ParamField path="id" type="int">
+  The loader ID (always 0 for this fragment)
+</ParamField>
+
+<ParamField path="args" type="Bundle">
+  Optional arguments (not used)
+</ParamField>
+
+**Returns:** A new `FileLoader` instance for the current path
+
+### onLoadFinished
+
+```java
+@Override
+public void onLoadFinished(Loader<List<File>> loader, List<File> data)
+```
+
+Called when the file loader completes. Updates the adapter with the loaded file list and shows the list view.
+
+<ParamField path="loader" type="Loader<List<File>>">
+  The loader that finished loading
+</ParamField>
+
+<ParamField path="data" type="List<File>">
+  The list of files loaded from the directory
+</ParamField>
+
+### onLoaderReset
+
+```java
+@Override
+public void onLoaderReset(Loader<List<File>> loader)
+```
+
+Called when the loader is reset. Clears the adapter's data.
+
+<ParamField path="loader" type="Loader<List<File>>">
+  The loader being reset
+</ParamField>
+
+## Implementation Details
+
+### Loader Integration
+
+The fragment uses Android's Loader framework for efficient, lifecycle-aware file loading:
+
+- **Loader ID:** `0` (constant `LOADER_ID`)
+- **Loader Type:** `FileLoader` - custom loader for directory contents
+- **Benefits:** Automatic handling of configuration changes, background loading, and lifecycle management
+
+### Empty State
+
+When a directory is empty, the fragment displays the string resource `R.string.empty_directory`.
+
+### Parent Directory Navigation
+
+The fragment itself doesn't handle parent directory navigation - this is managed by the parent activity through the fragment back stack.
+
+## Usage Example
+
+```java
+public class MyActivity extends FragmentActivity 
+        implements FileListFragment.Callbacks {
+    
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        
+        // Add the fragment
+        FileListFragment fragment = FileListFragment.newInstance("/sdcard");
+        getSupportFragmentManager().beginTransaction()
+            .add(android.R.id.content, fragment)
+            .commit();
+    }
+    
+    @Override
+    public void onFileSelected(File file) {
+        if (file.isDirectory()) {
+            // Navigate into directory
+            FileListFragment newFragment = FileListFragment.newInstance(
+                file.getAbsolutePath()
+            );
+            getSupportFragmentManager().beginTransaction()
+                .replace(android.R.id.content, newFragment)
+                .addToBackStack(null)
+                .commit();
+        } else {
+            // Handle file selection
+            Toast.makeText(this, "Selected: " + file.getName(), 
+                Toast.LENGTH_SHORT).show();
+        }
+    }
+}
+```
+
+## See Also
+
+- [FileChooserActivity](/api/file-chooser-activity) - Main activity that uses this fragment
+- [FileUtils](/api/file-utils) - Utility methods for file operations

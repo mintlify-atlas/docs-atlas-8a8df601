@@ -1,0 +1,131 @@
+---
+title: Installation
+description: Add aFileChooser to your Android project and configure your AndroidManifest.xml
+---
+
+## Requirements
+
+aFileChooser supports Android API level 7 and above (Android 2.1+).
+
+```xml AndroidManifest.xml
+<uses-sdk android:minSdkVersion="7" />
+```
+
+## Setup Steps
+
+<Steps>
+  <Step title="Add as Android Library Project">
+    Add aFileChooser to your project as an [Android Library Project](http://developer.android.com/guide/developing/projects/projects-eclipse.html#ReferencingLibraryProject).
+    
+    In Eclipse:
+    1. Right-click your project and select **Properties**
+    2. Select **Android** from the left menu
+    3. In the **Library** section, click **Add**
+    4. Select the aFileChooser project
+    
+    In Android Studio:
+    1. Add the aFileChooser module to your project
+    2. Add the dependency in your app's `build.gradle`:
+    
+    ```gradle build.gradle
+    dependencies {
+        implementation project(':aFileChooser')
+    }
+    ```
+  </Step>
+
+  <Step title="Configure FileChooserActivity">
+    Add `FileChooserActivity` to your project's `AndroidManifest.xml` file with a fully-qualified name. The `label` and `icon` set here will be shown in the "Intent Chooser" dialog.
+    
+    <Warning>
+      `FileChooserActivity` must have `android:exported="true"` and the correct `<intent-filter>` configuration to work properly.
+    </Warning>
+    
+    ```xml AndroidManifest.xml
+    <activity
+        android:name="com.ipaulpro.afilechooser.FileChooserActivity"
+        android:icon="@drawable/ic_chooser"
+        android:enabled="@bool/use_activity"
+        android:exported="true"
+        android:label="@string/choose_file" >
+        <intent-filter>
+            <action android:name="android.intent.action.GET_CONTENT" />
+
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.OPENABLE" />
+
+            <data android:mimeType="*/*" />
+        </intent-filter>
+    </activity>
+    ```
+    
+    **Key attributes:**
+    - `android:exported="true"` - Required to allow the activity to be launched by the system
+    - `action.GET_CONTENT` - Registers the activity as a content provider
+    - `mimeType="*/*"` - Allows selection of any file type
+  </Step>
+
+  <Step title="Configure LocalStorageProvider (Optional)">
+    If you want to use the Storage Access Framework on API 19+ devices, include the `LocalStorageProvider` in your `<application>` tag.
+    
+    ```xml AndroidManifest.xml
+    <provider
+        android:name="com.ianhanniballake.localstorage.LocalStorageProvider"
+        android:authorities="com.ianhanniballake.localstorage.documents"
+        android:enabled="@bool/use_provider"
+        android:exported="true"
+        android:grantUriPermissions="true"
+        android:permission="android.permission.MANAGE_DOCUMENTS" >
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+    </provider>
+    ```
+    
+    <Warning>
+      Like a `ContentProvider`, the `DocumentProvider` authority must be unique. You should change `com.ianhanniballake.localstorage.documents` in your Manifest to use your own package name, as well as update the `LocalStorageProvider.AUTHORITY` field in the source code.
+    </Warning>
+    
+    <Note>
+      Using both `FileChooserActivity` and `LocalStorageProvider` together is redundant if you're only trying to ensure your user has access to local storage. You should enable/disable based on the API level using `@bool/use_provider` and `@bool/use_activity` resource qualifiers.
+    </Note>
+  </Step>
+
+  <Step title="Set up boolean resources (Optional)">
+    To enable/disable `FileChooserActivity` and `LocalStorageProvider` based on API level, create boolean resources.
+    
+    In `res/values/bools.xml` (API < 19):
+    ```xml res/values/bools.xml
+    <resources>
+        <bool name="use_activity">true</bool>
+        <bool name="use_provider">false</bool>
+    </resources>
+    ```
+    
+    In `res/values-v19/bools.xml` (API 19+):
+    ```xml res/values-v19/bools.xml
+    <resources>
+        <bool name="use_activity">false</bool>
+        <bool name="use_provider">true</bool>
+    </resources>
+    ```
+    
+    This ensures that older devices use the custom file chooser, while KitKat+ devices use the modern Storage Access Framework.
+  </Step>
+</Steps>
+
+## Verification
+
+After completing these steps, your manifest should include:
+
+- The `FileChooserActivity` declaration with proper intent filters
+- (Optional) The `LocalStorageProvider` for Storage Access Framework support
+- (Optional) Boolean resources to conditionally enable components based on API level
+
+## Next Steps
+
+Now that you've installed and configured aFileChooser, learn how to use it in your app:
+
+<Card title="Quickstart Guide" icon="rocket" href="/quickstart">
+  Implement file selection in your Activity
+</Card>

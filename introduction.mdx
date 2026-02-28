@@ -1,0 +1,84 @@
+---
+title: Introduction
+description: A simple and powerful file chooser library for Android that works on devices without built-in file explorers
+---
+
+## What is aFileChooser?
+
+aFileChooser is an Android Library Project that simplifies the process of presenting a file chooser on Android 2.1+. It provides a full-featured file explorer that eliminates the need for users to install third-party file manager apps.
+
+Intents provide the ability to hook into third-party app components for content selection. This works well for media files, but if you want users to be able to select **any** file, they must have an existing "file explorer" app installed. Because many Android devices don't have stock File Explorers, the developer must often instruct the user to install one, or build one, themselves. aFileChooser solves this issue.
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="Full File Explorer" icon="folder-open">
+    Complete file browsing experience with intuitive navigation through directories
+  </Card>
+  
+  <Card title="Simplified Intent Creation" icon="code">
+    Easy-to-use utility methods for creating `GET_CONTENT` Intents
+  </Card>
+  
+  <Card title="Storage Access Framework" icon="database">
+    Hooks into Android's Storage Access Framework for modern file access
+  </Card>
+  
+  <Card title="MIME Type Detection" icon="file-code">
+    Automatically determines MIME data types for selected files
+  </Card>
+  
+  <Card title="Android Conventions" icon="android">
+    Follows best practices using Fragments, Loaders, and Intents
+  </Card>
+  
+  <Card title="Wide Compatibility" icon="mobile">
+    Supports API level 7+ (Android 2.1 and above)
+  </Card>
+</CardGroup>
+
+## Why Use aFileChooser?
+
+### The Problem
+
+Many Android developers face a common challenge: users need to select files, but not all Android devices come with a built-in file manager. This creates a poor user experience where developers must:
+
+- Instruct users to download a third-party file explorer
+- Build a custom file picker from scratch
+- Limit file selection to media files only
+
+### The Solution
+
+aFileChooser provides a ready-made, production-quality file chooser that:
+
+- Works out of the box on any Android device
+- Integrates seamlessly with Android's Intent system
+- Handles all file types, not just media
+- Supports both legacy devices and modern Storage Access Framework
+- Requires minimal setup and configuration
+
+<Note>
+  aFileChooser automatically adapts to the device's Android version, using the modern "Documents UI" on KitKat+ devices and providing a custom file explorer on older versions.
+</Note>
+
+## Quick Highlights
+
+- **No Dependencies Required**: Works as a standalone Android Library Project
+- **Minimal Configuration**: Just add to your manifest and start using
+- **Universal File Support**: Select any file type with automatic MIME detection
+- **Battle-Tested**: Used in production apps by thousands of developers
+- **Open Source**: Apache 2.0 licensed
+
+## Get Started
+
+Ready to add file selection to your Android app?
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Add aFileChooser to your project and configure your manifest
+  </Card>
+  
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Learn how to implement your first file selection in minutes
+  </Card>
+</CardGroup>

@@ -1,0 +1,213 @@
+---
+title: FileChooserActivity
+description: Understanding the core file browser activity and fragment-based architecture
+---
+
+## Overview
+
+`FileChooserActivity` is the main component that provides a visual file browser interface for users to navigate the filesystem and select files. It uses Android's Fragment architecture to display directory contents and handle user interactions.
+
+## Architecture
+
+### Fragment-Based Design
+
+The activity relies on `FileListFragment` to display directory contents:
+
+```java
+public class FileChooserActivity extends FragmentActivity implements
+        OnBackStackChangedListener, FileListFragment.Callbacks {
+
+    private FragmentManager mFragmentManager;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        mFragmentManager = getSupportFragmentManager();
+        mFragmentManager.addOnBackStackChangedListener(this);
+
+        if (savedInstanceState == null) {
+            mPath = EXTERNAL_BASE_PATH;
+            addFragment();
+        }
+    }
+}
+```
+
+The activity extends `FragmentActivity` to support the Android Support Library's Fragment implementation, ensuring compatibility across different Android versions.
+
+## Directory Navigation
+
+### Initial Fragment Load
+
+When the activity starts, it displays the external storage root directory:
+
+```java
+public static final String EXTERNAL_BASE_PATH = Environment
+        .getExternalStorageDirectory().getAbsolutePath();
+
+private void addFragment() {
+    FileListFragment fragment = FileListFragment.newInstance(mPath);
+    mFragmentManager.beginTransaction()
+            .add(android.R.id.content, fragment).commit();
+}
+```
+
+### Navigating Into Directories
+
+When a user navigates into a directory, the activity replaces the current fragment and adds it to the back stack:
+
+```java
+private void replaceFragment(File file) {
+    mPath = file.getAbsolutePath();
+
+    FileListFragment fragment = FileListFragment.newInstance(mPath);
+    mFragmentManager.beginTransaction()
+            .replace(android.R.id.content, fragment)
+            .setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN)
+            .addToBackStack(mPath).commit();
+}
+```
+
+This approach enables:
+- Smooth transitions between directories
+- Automatic back button handling through the fragment back stack
+- State preservation during configuration changes
+
+### Back Stack Management
+
+The activity tracks navigation state through the fragment back stack:
+
+```java
+@Override
+public void onBackStackChanged() {
+    int count = mFragmentManager.getBackStackEntryCount();
+    if (count > 0) {
+        BackStackEntry fragment = mFragmentManager.getBackStackEntryAt(count - 1);
+        mPath = fragment.getName();
+    } else {
+        mPath = EXTERNAL_BASE_PATH;
+    }
+
+    setTitle(mPath);
+    if (HAS_ACTIONBAR)
+        invalidateOptionsMenu();
+}
+```
+
+<Note>
+The current path is stored in the back stack entry name, allowing the activity to restore the correct path when navigating back.
+</Note>
+
+## File vs Directory Handling
+
+The activity implements the `FileListFragment.Callbacks` interface to handle file selections:
+
+```java
+@Override
+public void onFileSelected(File file) {
+    if (file != null) {
+        if (file.isDirectory()) {
+            replaceFragment(file);
+        } else {
+            finishWithResult(file);
+        }
+    } else {
+        Toast.makeText(FileChooserActivity.this, R.string.error_selecting_file,
+                Toast.LENGTH_SHORT).show();
+    }
+}
+```
+
+The behavior differs based on the file type:
+- **Directories**: Navigate into the directory by replacing the current fragment
+- **Files**: Return the selected file as a result and close the activity
+
+## Intent Integration
+
+### Returning Results
+
+When a file is selected, the activity returns the file URI as an Intent result:
+
+```java
+private void finishWithResult(File file) {
+    if (file != null) {
+        Uri uri = Uri.fromFile(file);
+        setResult(RESULT_OK, new Intent().setData(uri));
+        finish();
+    } else {
+        setResult(RESULT_CANCELED);
+        finish();
+    }
+}
+```
+
+### Storage Change Monitoring
+
+The activity monitors external storage removal to prevent errors:
+
+```java
+private BroadcastReceiver mStorageListener = new BroadcastReceiver() {
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        Toast.makeText(context, R.string.storage_removed, Toast.LENGTH_LONG).show();
+        finishWithResult(null);
+    }
+};
+
+private void registerStorageListener() {
+    IntentFilter filter = new IntentFilter();
+    filter.addAction(Intent.ACTION_MEDIA_REMOVED);
+    registerReceiver(mStorageListener, filter);
+}
+```
+
+<Info>
+The storage listener is registered in `onResume()` and unregistered in `onPause()` to properly manage the lifecycle and prevent memory leaks.
+</Info>
+
+## Action Bar Integration
+
+The activity provides ActionBar navigation on devices running Honeycomb (API 11) and above:
+
+```java
+@Override
+public boolean onCreateOptionsMenu(Menu menu) {
+    if (HAS_ACTIONBAR) {
+        boolean hasBackStack = mFragmentManager.getBackStackEntryCount() > 0;
+
+        ActionBar actionBar = getActionBar();
+        actionBar.setDisplayHomeAsUpEnabled(hasBackStack);
+        actionBar.setHomeButtonEnabled(hasBackStack);
+    }
+
+    return true;
+}
+
+@Override
+public boolean onOptionsItemSelected(MenuItem item) {
+    switch (item.getItemId()) {
+        case android.R.id.home:
+            mFragmentManager.popBackStack();
+            return true;
+    }
+
+    return super.onOptionsItemSelected(item);
+}
+```
+
+The home button is only enabled when there are directories in the back stack, providing a consistent navigation experience.
+
+## State Preservation
+
+The activity preserves the current path across configuration changes:
+
+```java
+@Override
+protected void onSaveInstanceState(Bundle outState) {
+    super.onSaveInstanceState(outState);
+    outState.putString(PATH, mPath);
+}
+```
+
+This ensures users don't lose their place when rotating the device or encountering other configuration changes.

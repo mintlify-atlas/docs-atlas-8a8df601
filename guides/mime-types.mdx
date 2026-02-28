@@ -1,0 +1,321 @@
+---
+title: 'MIME Types'
+description: 'Filter files by MIME type, detect file types, and work with MIME type constants'
+---
+
+## Overview
+
+MIME types allow you to filter files by category (images, videos, audio, etc.) and determine the type of a selected file. The `FileUtils` class provides constants and methods for working with MIME types.
+
+## MIME Type Constants
+
+The `FileUtils` class defines constants for common MIME type categories:
+
+```java
+public static final String MIME_TYPE_AUDIO = "audio/*";
+public static final String MIME_TYPE_TEXT = "text/*";
+public static final String MIME_TYPE_IMAGE = "image/*";
+public static final String MIME_TYPE_VIDEO = "video/*";
+public static final String MIME_TYPE_APP = "application/*";
+```
+
+### Usage Examples
+
+<CodeGroup>
+```java Image Files Only
+Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+intent.setType(FileUtils.MIME_TYPE_IMAGE);
+intent.addCategory(Intent.CATEGORY_OPENABLE);
+startActivityForResult(Intent.createChooser(intent, "Select an image"), REQUEST_CODE);
+```
+
+```java Audio Files Only
+Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+intent.setType(FileUtils.MIME_TYPE_AUDIO);
+intent.addCategory(Intent.CATEGORY_OPENABLE);
+startActivityForResult(Intent.createChooser(intent, "Select audio"), REQUEST_CODE);
+```
+
+```java Video Files Only
+Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+intent.setType(FileUtils.MIME_TYPE_VIDEO);
+intent.addCategory(Intent.CATEGORY_OPENABLE);
+startActivityForResult(Intent.createChooser(intent, "Select a video"), REQUEST_CODE);
+```
+
+```java All Files
+Intent intent = FileUtils.createGetContentIntent();
+// Equivalent to setType("*/*")
+startActivityForResult(Intent.createChooser(intent, "Select a file"), REQUEST_CODE);
+```
+</CodeGroup>
+
+## MIME Type Filtering
+
+### Single Type Filter
+
+Filter by a specific MIME type category:
+
+```java
+// Only show image files
+Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+intent.setType("image/*");
+intent.addCategory(Intent.CATEGORY_OPENABLE);
+```
+
+### Specific MIME Type
+
+Filter by an exact MIME type:
+
+```java
+// Only show PDF files
+Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+intent.setType("application/pdf");
+intent.addCategory(Intent.CATEGORY_OPENABLE);
+```
+
+### Multiple MIME Types
+
+On API 19+, you can specify multiple MIME types:
+
+```java
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+    intent.setType("*/*");
+    String[] mimeTypes = {"image/*", "video/*"};
+    intent.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes);
+    intent.addCategory(Intent.CATEGORY_OPENABLE);
+    startActivityForResult(Intent.createChooser(intent, "Select media"), REQUEST_CODE);
+}
+```
+
+## Getting MIME Type from File
+
+### From File Object
+
+Use `FileUtils.getMimeType(File)` to determine a file's MIME type:
+
+```java
+File file = new File("/path/to/document.pdf");
+String mimeType = FileUtils.getMimeType(file);
+// Returns: "application/pdf"
+```
+
+**Implementation:**
+
+```java
+public static String getMimeType(File file) {
+    String extension = getExtension(file.getName());
+    
+    if (extension.length() > 0)
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension.substring(1));
+    
+    return "application/octet-stream";
+}
+```
+
+### From URI
+
+Use `FileUtils.getMimeType(Context, Uri)` to get MIME type from a URI:
+
+```java
+Uri uri = data.getData();
+String mimeType = FileUtils.getMimeType(this, uri);
+```
+
+**Implementation:**
+
+```java
+public static String getMimeType(Context context, Uri uri) {
+    File file = new File(getPath(context, uri));
+    return getMimeType(file);
+}
+```
+
+<Note>
+  If the MIME type cannot be determined from the file extension, the method returns `"application/octet-stream"` as a fallback.
+</Note>
+
+## Supported MIME Types
+
+aFileChooser recognizes a wide range of MIME types through file extensions. Here are the categories:
+
+### Image Types
+
+| Extension | MIME Type |
+|-----------|----------|
+| `.png` | `image/png` |
+| `.jpg`, `.jpeg` | `image/jpeg` |
+| `.gif` | `image/gif` |
+| `.bmp` | `image/bmp` |
+| `.tiff`, `.tif` | `image/tiff` |
+| `.icon` | `image/x-icon` |
+
+### Audio Types
+
+| Extension | MIME Type |
+|-----------|----------|
+| `.mp3`, `.mp2`, `.mpga` | `audio/mpeg` |
+| `.m4a`, `.m4p` | `audio/mp4a-latm` |
+| `.wav` | `audio/wav` |
+| `.ogg` | `audio/x-ogg` |
+| `.mid`, `.midi` | `audio/mid`, `audio/midi` |
+| `.amr` | `audio/AMR` |
+| `.aac` | `audio/x-aac` |
+| `.aif`, `.aiff`, `.aifc` | `audio/x-aiff` |
+
+### Video Types
+
+| Extension | MIME Type |
+|-----------|----------|
+| `.mp4` | `video/mpeg` |
+| `.mpeg`, `.mpg`, `.mpe` | `video/mpeg` |
+| `.mov`, `.qt` | `video/quicktime` |
+| `.3gp`, `.3gpp` | `video/3gpp` |
+| `.avi` | `video/x-msvideo` |
+| `.flv` | `video/x-flv` |
+
+### Document Types
+
+| Extension | MIME Type |
+|-----------|----------|
+| `.txt` | `text/plain` |
+| `.pdf` | `application/pdf` |
+| `.doc`, `.docx` | `application/msword` |
+| `.xls` | `application/vnd.ms-excel` |
+| `.ppt` | `application/vnd.ms-powerpoint` |
+| `.rtf` | `text/rtf` |
+| `.csv` | `text/csv` |
+| `.xml` | `text/xml` |
+
+### Archive Types
+
+| Extension | MIME Type |
+|-----------|----------|
+| `.zip` | `application/zip` |
+| `.jar` | `application/java-archive` |
+| `.rar` | `application/x-rar-compressed` |
+| `.gz` | `application/gzip` |
+
+### Android-Specific
+
+| Extension | MIME Type |
+|-----------|----------|
+| `.apk` | `application/vnd.android.package-archive` |
+
+<Note>
+  These mappings are defined in `aFileChooser/res/xml/mimetypes.xml` and are used by the library internally.
+</Note>
+
+## Practical Examples
+
+### Filter by Document Type
+
+```java
+private void selectDocument() {
+    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+    intent.setType(FileUtils.MIME_TYPE_APP); // application/*
+    intent.addCategory(Intent.CATEGORY_OPENABLE);
+    
+    try {
+        startActivityForResult(
+            Intent.createChooser(intent, "Select a document"), 
+            REQUEST_CODE
+        );
+    } catch (ActivityNotFoundException e) {
+        Toast.makeText(this, "No file manager found", Toast.LENGTH_SHORT).show();
+    }
+}
+```
+
+### Verify File Type After Selection
+
+```java
+@Override
+protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    if (requestCode == REQUEST_CODE && resultCode == RESULT_OK && data != null) {
+        Uri uri = data.getData();
+        String mimeType = FileUtils.getMimeType(this, uri);
+        
+        if (mimeType != null && mimeType.startsWith("image/")) {
+            // Process as image
+            processImage(uri);
+        } else if (mimeType != null && mimeType.equals("application/pdf")) {
+            // Process as PDF
+            processPDF(uri);
+        } else {
+            Toast.makeText(this, "Unsupported file type", Toast.LENGTH_SHORT).show();
+        }
+    }
+}
+```
+
+### Display File Information
+
+```java
+private void displayFileInfo(Uri uri) {
+    String path = FileUtils.getPath(this, uri);
+    
+    if (path != null && FileUtils.isLocal(path)) {
+        File file = new File(path);
+        String mimeType = FileUtils.getMimeType(file);
+        String extension = FileUtils.getExtension(file.getName());
+        
+        Log.i(TAG, "File: " + file.getName());
+        Log.i(TAG, "MIME Type: " + mimeType);
+        Log.i(TAG, "Extension: " + extension);
+        Log.i(TAG, "Size: " + FileUtils.getReadableFileSize((int) file.length()));
+    }
+}
+```
+
+## Working with Custom MIME Types
+
+If you need to work with MIME types not defined in the constants, use them directly:
+
+```java
+// Filter by specific MIME type
+Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+intent.setType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+intent.addCategory(Intent.CATEGORY_OPENABLE);
+```
+
+For custom file extensions, Android's `MimeTypeMap` is used automatically:
+
+```java
+String extension = "docx";
+String mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+// Returns: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Use Constants" icon="code">
+    Use `FileUtils.MIME_TYPE_*` constants instead of hardcoding strings.
+  </Card>
+  
+  <Card title="Verify After Selection" icon="check">
+    Always verify the MIME type after file selection, even with filters.
+  </Card>
+  
+  <Card title="Handle Unknown Types" icon="question">
+    Provide fallback handling for `"application/octet-stream"` or null MIME types.
+  </Card>
+  
+  <Card title="API Level Awareness" icon="mobile">
+    Multiple MIME type filters require API 19+. Check SDK version first.
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Handling File Selection" icon="hand-pointer" href="/guides/handling-file-selection">
+    Learn how to process selected files
+  </Card>
+  
+  <Card title="FileUtils Reference" icon="code" href="/api/file-utils">
+    Complete API documentation for FileUtils
+  </Card>
+</CardGroup>

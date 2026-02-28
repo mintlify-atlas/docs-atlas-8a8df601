@@ -1,0 +1,217 @@
+---
+title: 'FileChooserActivity'
+description: 'Main Activity that handles the FileListFragments and manages file selection navigation'
+---
+
+## Overview
+
+`FileChooserActivity` is the main entry point for the file chooser interface. It extends `FragmentActivity` and manages the navigation between directories using `FileListFragment` instances. The activity handles the back stack, storage state monitoring, and returns the selected file URI to the calling application.
+
+**Package:** `com.ipaulpro.afilechooser`
+
+**Extends:** `android.support.v4.app.FragmentActivity`
+
+**Implements:**
+- `FragmentManager.OnBackStackChangedListener`
+- `FileListFragment.Callbacks`
+
+## Constants
+
+### PATH
+
+```java
+public static final String PATH = "path"
+```
+
+Intent extra key used to pass or retrieve the current directory path.
+
+### EXTERNAL_BASE_PATH
+
+```java
+public static final String EXTERNAL_BASE_PATH = Environment.getExternalStorageDirectory().getAbsolutePath()
+```
+
+The base path for external storage, typically `/sdcard` or `/storage/emulated/0`. This is the default starting directory for the file chooser.
+
+## Lifecycle Methods
+
+### onCreate
+
+```java
+@Override
+protected void onCreate(Bundle savedInstanceState)
+```
+
+Initializes the activity, sets up the fragment manager, and adds the initial `FileListFragment`. If no saved state exists, starts at `EXTERNAL_BASE_PATH`.
+
+<ParamField path="savedInstanceState" type="Bundle">
+  Saved instance state containing the current path if restoring
+</ParamField>
+
+### onResume
+
+```java
+@Override
+protected void onResume()
+```
+
+Registers a broadcast receiver to listen for storage removal events.
+
+### onPause
+
+```java
+@Override
+protected void onPause()
+```
+
+Unregisters the storage state broadcast receiver.
+
+### onSaveInstanceState
+
+```java
+@Override
+protected void onSaveInstanceState(Bundle outState)
+```
+
+Saves the current directory path to the instance state.
+
+<ParamField path="outState" type="Bundle">
+  Bundle to save the current path
+</ParamField>
+
+## Menu Handling
+
+### onCreateOptionsMenu
+
+```java
+@Override
+public boolean onCreateOptionsMenu(Menu menu)
+```
+
+Configures the ActionBar's home/up button based on the back stack state. The up button is shown when there are items in the back stack.
+
+<ParamField path="menu" type="Menu">
+  The options menu
+</ParamField>
+
+**Returns:** `true`
+
+### onOptionsItemSelected
+
+```java
+@Override
+public boolean onOptionsItemSelected(MenuItem item)
+```
+
+Handles the home/up button press by popping the fragment back stack.
+
+<ParamField path="item" type="MenuItem">
+  The menu item that was selected
+</ParamField>
+
+**Returns:** `true` if the home button was handled, otherwise delegates to super
+
+## Callbacks Interface Implementation
+
+### onFileSelected
+
+```java
+@Override
+public void onFileSelected(File file)
+```
+
+Called when the user selects a file from the `FileListFragment`. If the selected item is a directory, navigates into it by replacing the fragment. If it's a file, finishes the activity and returns the file URI.
+
+<ParamField path="file" type="File">
+  The file or directory that was selected
+</ParamField>
+
+**Behavior:**
+- If `file` is a directory: creates a new `FileListFragment` for that directory
+- If `file` is a regular file: calls `finishWithResult(file)` to return the selection
+- If `file` is null: shows an error toast
+
+### onBackStackChanged
+
+```java
+@Override
+public void onBackStackChanged()
+```
+
+Called when the fragment back stack changes. Updates the current path and activity title, and invalidates the options menu to update the up button state.
+
+## Private Helper Methods
+
+### addFragment
+
+```java
+private void addFragment()
+```
+
+Adds the initial `FileListFragment` with the current path to the activity.
+
+### replaceFragment
+
+```java
+private void replaceFragment(File file)
+```
+
+Replaces the current fragment with a new `FileListFragment` for the given directory and adds it to the back stack.
+
+<ParamField path="file" type="File">
+  The directory to display
+</ParamField>
+
+### finishWithResult
+
+```java
+private void finishWithResult(File file)
+```
+
+Finishes the activity with a result code and URI of the selected file.
+
+<ParamField path="file" type="File">
+  The file selected, or null to cancel
+</ParamField>
+
+**Result:**
+- If `file` is not null: sets `RESULT_OK` with a `file://` URI in the Intent data
+- If `file` is null: sets `RESULT_CANCELED`
+
+### registerStorageListener
+
+```java
+private void registerStorageListener()
+```
+
+Registers a broadcast receiver that listens for `ACTION_MEDIA_REMOVED` events. When external storage is removed, the activity finishes with a canceled result.
+
+### unregisterStorageListener
+
+```java
+private void unregisterStorageListener()
+```
+
+Unregisters the storage state broadcast receiver.
+
+## Usage Example
+
+```java
+// Launch the file chooser
+Intent intent = new Intent(this, FileChooserActivity.class);
+startActivityForResult(intent, REQUEST_CODE);
+
+// Handle the result
+@Override
+protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    if (requestCode == REQUEST_CODE && resultCode == RESULT_OK) {
+        Uri fileUri = data.getData();
+        // Use the selected file URI
+    }
+}
+```
+
+## See Also
+
+- [FileListFragment](/api/file-list-fragment) - Fragment that displays the file list
+- [FileUtils](/api/file-utils) - Utility methods for file operations

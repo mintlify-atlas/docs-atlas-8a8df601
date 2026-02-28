@@ -1,0 +1,313 @@
+---
+title: 'Handling File Selection'
+description: 'Complete guide to launching the file chooser, handling results, and converting URIs to file paths'
+---
+
+## Overview
+
+This guide covers the complete flow from launching the file chooser Intent to obtaining a usable file path from the selected file's URI.
+
+## File Selection Flow
+
+<Steps>
+  <Step title="Create the GET_CONTENT Intent">
+    Use `FileUtils.createGetContentIntent()` to create an `ACTION_GET_CONTENT` Intent. This helper method constructs an Intent that will show an "Intent Chooser" dialog on pre-KitKat devices and the "Documents UI" on API 19+.
+
+    ```java
+    private static final int REQUEST_CODE = 6384;
+
+    private void showChooser() {
+        // Use the GET_CONTENT intent from the utility class
+        Intent target = FileUtils.createGetContentIntent();
+        // Create the chooser Intent
+        Intent intent = Intent.createChooser(
+                target, getString(R.string.chooser_title));
+        try {
+            startActivityForResult(intent, REQUEST_CODE);
+        } catch (ActivityNotFoundException e) {
+            // The reason for the existence of aFileChooser
+        }
+    }
+    ```
+
+    <Note>
+      The `createGetContentIntent()` method creates an Intent with:
+      - Action: `Intent.ACTION_GET_CONTENT`
+      - Type: `"*/*"` (all MIME types)
+      - Category: `Intent.CATEGORY_OPENABLE`
+    </Note>
+  </Step>
+
+  <Step title="Launch with startActivityForResult">
+    Launch the Intent using `startActivityForResult()` with a request code. This allows you to identify the result in your `onActivityResult()` callback.
+
+    ```java
+    // Define a request code constant
+    private static final int REQUEST_CHOOSER = 1234;
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        // Create the ACTION_GET_CONTENT Intent
+        Intent getContentIntent = FileUtils.createGetContentIntent();
+        
+        Intent intent = Intent.createChooser(getContentIntent, "Select a file");
+        startActivityForResult(intent, REQUEST_CHOOSER);
+    }
+    ```
+
+    <Warning>
+      Always wrap `startActivityForResult()` in a try-catch block to handle `ActivityNotFoundException`. While aFileChooser provides a fallback, it's good practice to handle this exception gracefully.
+    </Warning>
+  </Step>
+
+  <Step title="Handle the Result in onActivityResult">
+    Override `onActivityResult()` to receive the selected file's URI. Check the request code and result code before processing.
+
+    ```java
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        switch (requestCode) {
+            case REQUEST_CODE:
+                // If the file selection was successful
+                if (resultCode == RESULT_OK) {
+                    if (data != null) {
+                        // Get the URI of the selected file
+                        final Uri uri = data.getData();
+                        Log.i(TAG, "Uri = " + uri.toString());
+                        try {
+                            // Get the file path from the URI
+                            final String path = FileUtils.getPath(this, uri);
+                            Toast.makeText(FileChooserExampleActivity.this,
+                                    "File Selected: " + path, Toast.LENGTH_LONG).show();
+                        } catch (Exception e) {
+                            Log.e("FileSelectorTestActivity", "File select error", e);
+                        }
+                    }
+                }
+                break;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+    ```
+  </Step>
+
+  <Step title="Extract URI from Intent Data">
+    The selected file's URI is returned as the Intent's data. Extract it using `data.getData()`.
+
+    ```java
+    if (resultCode == RESULT_OK && data != null) {
+        final Uri uri = data.getData();
+        // URI format examples:
+        // file:///storage/emulated/0/Download/example.pdf
+        // content://com.android.providers.media.documents/document/image:12345
+        // content://com.ianhanniballake.localstorage.documents/document/...
+    }
+    ```
+
+    <Note>
+      The URI scheme can be `file://`, `content://`, or a DocumentProvider URI. The `FileUtils.getPath()` method handles all these formats.
+    </Note>
+  </Step>
+
+  <Step title="Convert URI to File Path">
+    Use `FileUtils.getPath(Context, Uri)` to convert the URI to a file path. This method works for `File`, `MediaStore`, and `DocumentProvider` URIs.
+
+    ```java
+    final Uri uri = data.getData();
+    final String path = FileUtils.getPath(this, uri);
+
+    // Alternatively, use FileUtils.getFile() to get a File object directly
+    if (path != null && FileUtils.isLocal(path)) {
+        File file = new File(path);
+        // Now you can use the file
+    }
+    ```
+  </Step>
+
+  <Step title="Verify and Use the File">
+    Always verify that the path is local and not null before creating a File object.
+
+    ```java
+    final String path = FileUtils.getPath(this, uri);
+
+    if (path != null && FileUtils.isLocal(path)) {
+        File file = new File(path);
+        
+        // Verify file exists and is readable
+        if (file.exists() && file.canRead()) {
+            // Process the file
+            long fileSize = file.length();
+            String fileName = file.getName();
+            String mimeType = FileUtils.getMimeType(file);
+        }
+    } else {
+        // Handle remote or null paths
+        Log.w(TAG, "Selected file is not a local file or path is null");
+    }
+    ```
+  </Step>
+</Steps>
+
+## Error Handling
+
+### Common Scenarios
+
+<AccordionGroup>
+  <Accordion title="ActivityNotFoundException">
+    Thrown when no app can handle the GET_CONTENT Intent. This is the reason aFileChooser exists - to provide a fallback file picker.
+
+    ```java
+    try {
+        startActivityForResult(intent, REQUEST_CODE);
+    } catch (ActivityNotFoundException e) {
+        Toast.makeText(this, 
+            "Please install a File Manager.", 
+            Toast.LENGTH_SHORT).show();
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Null Intent Data">
+    The user cancelled the file selection or an error occurred.
+
+    ```java
+    if (resultCode == RESULT_OK) {
+        if (data != null) {
+            // Process the URI
+        } else {
+            Log.w(TAG, "Intent data is null");
+        }
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="Null or Invalid Path">
+    The URI couldn't be converted to a file path (e.g., remote file, cloud storage).
+
+    ```java
+    final String path = FileUtils.getPath(this, uri);
+    if (path == null) {
+        // Handle URI-based access instead
+        ContentResolver cr = getContentResolver();
+        InputStream is = cr.openInputStream(uri);
+        // Read from InputStream
+    }
+    ```
+  </Accordion>
+
+  <Accordion title="SecurityException">
+    Occurs when you don't have permission to access the file.
+
+    ```java
+    try {
+        final String path = FileUtils.getPath(this, uri);
+        // Process file
+    } catch (SecurityException e) {
+        Log.e(TAG, "No permission to access file", e);
+        // Request permissions or use ContentResolver
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Complete Example
+
+Here's a complete example from the aFileChooser sample app:
+
+```java
+public class FileChooserExampleActivity extends Activity {
+
+    private static final String TAG = "FileChooserExampleActivity";
+    private static final int REQUEST_CODE = 6384;
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        // Create a simple button to start the file chooser process
+        Button button = new Button(this);
+        button.setText(R.string.choose_file);
+        button.setOnClickListener(new OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                // Display the file chooser dialog
+                showChooser();
+            }
+        });
+
+        setContentView(button);
+    }
+
+    private void showChooser() {
+        // Use the GET_CONTENT intent from the utility class
+        Intent target = FileUtils.createGetContentIntent();
+        // Create the chooser Intent
+        Intent intent = Intent.createChooser(
+                target, getString(R.string.chooser_title));
+        try {
+            startActivityForResult(intent, REQUEST_CODE);
+        } catch (ActivityNotFoundException e) {
+            // The reason for the existence of aFileChooser
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        switch (requestCode) {
+            case REQUEST_CODE:
+                // If the file selection was successful
+                if (resultCode == RESULT_OK) {
+                    if (data != null) {
+                        // Get the URI of the selected file
+                        final Uri uri = data.getData();
+                        Log.i(TAG, "Uri = " + uri.toString());
+                        try {
+                            // Get the file path from the URI
+                            final String path = FileUtils.getPath(this, uri);
+                            Toast.makeText(FileChooserExampleActivity.this,
+                                    "File Selected: " + path, Toast.LENGTH_LONG).show();
+                        } catch (Exception e) {
+                            Log.e("FileSelectorTestActivity", "File select error", e);
+                        }
+                    }
+                }
+                break;
+        }
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+}
+```
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Always Check for Null" icon="shield-check">
+    Verify that `data`, `uri`, and `path` are not null before using them.
+  </Card>
+  
+  <Card title="Verify Local Files" icon="location-dot">
+    Use `FileUtils.isLocal(path)` to ensure the file is stored locally.
+  </Card>
+  
+  <Card title="Handle Exceptions" icon="triangle-exclamation">
+    Wrap file operations in try-catch blocks to handle SecurityException and other errors.
+  </Card>
+  
+  <Card title="Call super.onActivityResult()" icon="arrow-up">
+    Always call the superclass implementation at the end of your override.
+  </Card>
+</CardGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="MIME Types" icon="file-code" href="/guides/mime-types">
+    Filter files by MIME type and detect file types
+  </Card>
+  
+  <Card title="FileUtils Reference" icon="code" href="/api/file-utils">
+    Complete API reference for FileUtils methods
+  </Card>
+</CardGroup>

@@ -1,0 +1,470 @@
+---
+title: 'Migration Guide'
+description: 'Migrate from older file picker solutions to aFileChooser and understand API level considerations'
+---
+
+## Overview
+
+This guide helps you migrate from older file picker solutions to aFileChooser, understand when to use different components based on API levels, and update existing `Intent.ACTION_GET_CONTENT` usage.
+
+## Why aFileChooser?
+
+Many Android devices, especially older ones, don't have a stock file explorer app. When you use `Intent.ACTION_GET_CONTENT` to pick files, users without a file manager app cannot select files, leading to `ActivityNotFoundException` or poor user experience.
+
+**aFileChooser solves this by:**
+
+- Providing a built-in file explorer that works on all devices
+- Automatically falling back to the system file picker when available
+- Supporting both legacy devices (API 7+) and modern Storage Access Framework (API 19+)
+- Simplifying URI to file path conversion for all URI types
+
+## API Level Considerations
+
+### API 7 - 18 (Froyo to Jelly Bean)
+
+On these devices, use `FileChooserActivity` as the file picker:
+
+```xml
+<activity
+    android:name="com.ipaulpro.afilechooser.FileChooserActivity"
+    android:enabled="@bool/use_activity"
+    android:exported="true"
+    android:label="@string/choose_file"
+    android:icon="@drawable/ic_chooser" >
+    <intent-filter>
+        <action android:name="android.intent.action.GET_CONTENT" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.OPENABLE" />
+        <data android:mimeType="*/*" />
+    </intent-filter>
+</activity>
+```
+
+**Boolean configuration (res/values/bools.xml):**
+
+```xml
+<bool name="use_activity">true</bool>
+<bool name="use_provider">false</bool>
+```
+
+### API 19+ (KitKat and Above)
+
+On these devices, use `LocalStorageProvider` to integrate with the Storage Access Framework (SAF):
+
+```xml
+<provider
+    android:name="com.ianhanniballake.localstorage.LocalStorageProvider"
+    android:authorities="com.yourapp.localstorage.documents"
+    android:enabled="@bool/use_provider"
+    android:exported="true"
+    android:grantUriPermissions="true"
+    android:permission="android.permission.MANAGE_DOCUMENTS" >
+    <intent-filter>
+        <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+    </intent-filter>
+</provider>
+```
+
+**Boolean configuration (res/values-v19/bools.xml):**
+
+```xml
+<bool name="use_activity">false</bool>
+<bool name="use_provider">true</bool>
+```
+
+<Note>
+  Using both `FileChooserActivity` and `LocalStorageProvider` together is redundant. Use API level-based boolean resources to enable only one at a time.
+</Note>
+
+## When to Use FileChooserActivity vs SAF
+
+### Use FileChooserActivity When:
+
+- Supporting devices below API 19
+- You need a consistent UI across all API levels
+- You want full control over the file browsing experience
+- You're building an app with minimum SDK < 19
+
+### Use Storage Access Framework (SAF) When:
+
+- Targeting API 19+ only
+- You want to integrate with the system's Documents UI
+- You need access to cloud storage providers (Google Drive, Dropbox, etc.)
+- You want to leverage Android's built-in file picker
+
+### Use Both (Recommended):
+
+Enable them conditionally based on API level for maximum compatibility:
+
+```java
+// Your code remains the same - the system chooses automatically
+Intent intent = FileUtils.createGetContentIntent();
+startActivityForResult(Intent.createChooser(intent, "Select a file"), REQUEST_CODE);
+```
+
+The boolean resources (`@bool/use_activity` and `@bool/use_provider`) ensure only the appropriate component is enabled at runtime.
+
+## Migrating from Basic Intent.ACTION_GET_CONTENT
+
+### Before: Basic Implementation
+
+```java
+public class OldFilePickerActivity extends Activity {
+    private static final int FILE_SELECT_CODE = 0;
+
+    private void showFileChooser() {
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.setType("*/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        
+        try {
+            startActivityForResult(
+                Intent.createChooser(intent, "Select a File to Upload"),
+                FILE_SELECT_CODE);
+        } catch (ActivityNotFoundException ex) {
+            // No file manager installed
+            Toast.makeText(this, "Please install a File Manager.", 
+                Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == FILE_SELECT_CODE && resultCode == RESULT_OK) {
+            Uri uri = data.getData();
+            // Complex URI to path conversion logic here
+            // Often breaks on different devices/Android versions
+        }
+    }
+}
+```
+
+**Problems with this approach:**
+
+- `ActivityNotFoundException` on devices without file manager
+- Complex and error-prone URI to path conversion
+- Inconsistent behavior across Android versions
+- No fallback for devices without file pickers
+
+### After: Using aFileChooser
+
+```java
+import com.ipaulpro.afilechooser.utils.FileUtils;
+
+public class NewFilePickerActivity extends Activity {
+    private static final int FILE_SELECT_CODE = 0;
+
+    private void showFileChooser() {
+        // Use FileUtils helper - works on all API levels
+        Intent intent = FileUtils.createGetContentIntent();
+        
+        try {
+            startActivityForResult(
+                Intent.createChooser(intent, "Select a File"),
+                FILE_SELECT_CODE);
+        } catch (ActivityNotFoundException ex) {
+            // This should rarely happen with aFileChooser
+            Toast.makeText(this, "Please install a File Manager.", 
+                Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == FILE_SELECT_CODE && resultCode == RESULT_OK) {
+            if (data != null) {
+                Uri uri = data.getData();
+                
+                // Simple, reliable URI to path conversion
+                String path = FileUtils.getPath(this, uri);
+                
+                if (path != null && FileUtils.isLocal(path)) {
+                    File file = new File(path);
+                    // Use the file
+                } else {
+                    // Handle remote files via ContentResolver
+                }
+            }
+        }
+    }
+}
+```
+
+**Benefits:**
+
+- Built-in file picker fallback (no `ActivityNotFoundException`)
+- Reliable URI to path conversion with `FileUtils.getPath()`
+- Consistent behavior across all Android versions
+- Automatic SAF integration on API 19+
+
+## Migration Steps
+
+<Steps>
+  <Step title="Add aFileChooser Library">
+    Add aFileChooser to your project as an Android Library Project.
+
+    ```gradle
+    // If using Gradle (example - adjust based on your setup)
+    dependencies {
+        implementation project(':aFileChooser')
+    }
+    ```
+  </Step>
+
+  <Step title="Update AndroidManifest.xml">
+    Add `FileChooserActivity` and optionally `LocalStorageProvider` to your manifest.
+
+    See the [Manifest Setup Guide](/guides/manifest-setup) for complete configuration.
+  </Step>
+
+  <Step title="Create Boolean Resources">
+    Create `res/values/bools.xml` and `res/values-v19/bools.xml` for API level-based enabling.
+
+    ```xml
+    <!-- res/values/bools.xml -->
+    <resources>
+        <bool name="use_activity">true</bool>
+        <bool name="use_provider">false</bool>
+    </resources>
+    ```
+
+    ```xml
+    <!-- res/values-v19/bools.xml -->
+    <resources>
+        <bool name="use_activity">false</bool>
+        <bool name="use_provider">true</bool>
+    </resources>
+    ```
+  </Step>
+
+  <Step title="Update Import Statements">
+    Add the FileUtils import to your activities:
+
+    ```java
+    import com.ipaulpro.afilechooser.utils.FileUtils;
+    ```
+  </Step>
+
+  <Step title="Replace Intent Creation">
+    Replace manual Intent creation with `FileUtils.createGetContentIntent()`:
+
+    **Before:**
+    ```java
+    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+    intent.setType("*/*");
+    intent.addCategory(Intent.CATEGORY_OPENABLE);
+    ```
+
+    **After:**
+    ```java
+    Intent intent = FileUtils.createGetContentIntent();
+    ```
+  </Step>
+
+  <Step title="Simplify URI to Path Conversion">
+    Replace complex URI conversion logic with `FileUtils.getPath()`:
+
+    **Before:**
+    ```java
+    // Complex logic with multiple checks for different URI schemes
+    String path = getRealPathFromURI(uri); // Custom method
+    ```
+
+    **After:**
+    ```java
+    String path = FileUtils.getPath(this, uri);
+    if (path != null && FileUtils.isLocal(path)) {
+        File file = new File(path);
+    }
+    ```
+  </Step>
+
+  <Step title="Test on Multiple API Levels">
+    Test your app on:
+    - API 7-18: Verify `FileChooserActivity` appears
+    - API 19+: Verify Storage Access Framework integration
+    - Devices with/without file managers
+  </Step>
+</Steps>
+
+## Migrating from Other File Picker Libraries
+
+### From File Picker Dialogs
+
+If you're using custom file picker dialogs:
+
+**Before:**
+```java
+FilePickerDialog dialog = new FilePickerDialog(this);
+dialog.setOnFileSelectedListener(new OnFileSelectedListener() {
+    @Override
+    public void onFileSelected(File file) {
+        // Handle file
+    }
+});
+dialog.show();
+```
+
+**After:**
+```java
+Intent intent = FileUtils.createGetContentIntent();
+startActivityForResult(Intent.createChooser(intent, "Select a file"), REQUEST_CODE);
+
+@Override
+protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    if (requestCode == REQUEST_CODE && resultCode == RESULT_OK) {
+        Uri uri = data.getData();
+        String path = FileUtils.getPath(this, uri);
+        File file = new File(path);
+        // Handle file
+    }
+}
+```
+
+### From Third-Party File Managers
+
+If you're forcing users to install specific file managers:
+
+**Before:**
+```java
+try {
+    Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+    intent.setType("*/*");
+    startActivityForResult(intent, REQUEST_CODE);
+} catch (ActivityNotFoundException e) {
+    // Redirect to Play Store to install file manager
+    redirectToPlayStore("com.specific.filemanager");
+}
+```
+
+**After:**
+```java
+// aFileChooser provides built-in fallback - no need to redirect
+Intent intent = FileUtils.createGetContentIntent();
+startActivityForResult(Intent.createChooser(intent, "Select a file"), REQUEST_CODE);
+```
+
+## Updating Existing Intent.ACTION_GET_CONTENT Usage
+
+### Pattern 1: Simple File Selection
+
+**Before:**
+```java
+Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+intent.setType("image/*");
+startActivityForResult(intent, REQUEST_CODE);
+```
+
+**After:**
+```java
+Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+intent.setType(FileUtils.MIME_TYPE_IMAGE);
+intent.addCategory(Intent.CATEGORY_OPENABLE);
+startActivityForResult(Intent.createChooser(intent, "Select image"), REQUEST_CODE);
+```
+
+### Pattern 2: With MIME Type Filtering
+
+**Before:**
+```java
+Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+intent.setType("application/pdf");
+startActivityForResult(intent, REQUEST_CODE);
+```
+
+**After:**
+```java
+Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+intent.setType("application/pdf");
+intent.addCategory(Intent.CATEGORY_OPENABLE);
+startActivityForResult(Intent.createChooser(intent, "Select PDF"), REQUEST_CODE);
+```
+
+<Note>
+  The key additions are:
+  - `intent.addCategory(Intent.CATEGORY_OPENABLE)` - ensures URIs can be opened
+  - `Intent.createChooser()` - provides consistent UI
+  - `FileUtils.getPath()` in `onActivityResult()` - reliable path conversion
+</Note>
+
+## Common Migration Issues
+
+### Issue 1: Authority Conflict
+
+**Problem:** Multiple apps using the same `LocalStorageProvider` authority.
+
+```
+java.lang.SecurityException: Provider authority collision
+```
+
+**Solution:** Change the authority in both manifest and code:
+
+```xml
+<provider
+    android:name="com.ianhanniballake.localstorage.LocalStorageProvider"
+    android:authorities="com.yourpackage.localstorage.documents"
+    ... />
+```
+
+```java
+// Update LocalStorageProvider.AUTHORITY in the source
+public static final String AUTHORITY = "com.yourpackage.localstorage.documents";
+```
+
+### Issue 2: Null Path on Some Devices
+
+**Problem:** `FileUtils.getPath()` returns null on certain devices or URIs.
+
+**Solution:** Handle null paths by using `ContentResolver`:
+
+```java
+String path = FileUtils.getPath(this, uri);
+if (path == null) {
+    // Fallback to ContentResolver
+    try {
+        ContentResolver cr = getContentResolver();
+        InputStream is = cr.openInputStream(uri);
+        // Read from InputStream
+    } catch (IOException e) {
+        Log.e(TAG, "Error reading file", e);
+    }
+}
+```
+
+### Issue 3: Missing Permissions
+
+**Problem:** `SecurityException` when accessing files.
+
+**Solution:** Request storage permissions on API 23+:
+
+```java
+if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+    if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
+            != PackageManager.PERMISSION_GRANTED) {
+        requestPermissions(
+            new String[]{Manifest.permission.READ_EXTERNAL_STORAGE},
+            PERMISSION_REQUEST_CODE);
+        return;
+    }
+}
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Manifest Setup" icon="file-code" href="/guides/manifest-setup">
+    Complete AndroidManifest.xml configuration guide
+  </Card>
+  
+  <Card title="Handling File Selection" icon="hand-pointer" href="/guides/handling-file-selection">
+    Learn how to handle file selection results
+  </Card>
+  
+  <Card title="MIME Types" icon="file" href="/guides/mime-types">
+    Filter and detect file types
+  </Card>
+  
+  <Card title="FileUtils API" icon="code" href="/api/file-utils">
+    Complete FileUtils reference
+  </Card>
+</CardGroup>

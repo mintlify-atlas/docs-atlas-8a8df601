@@ -1,0 +1,153 @@
+---
+title: 'AndroidManifest.xml Setup'
+description: 'Configure AndroidManifest.xml for aFileChooser with FileChooserActivity and LocalStorageProvider'
+---
+
+## Overview
+
+To use aFileChooser in your Android application, you need to configure your `AndroidManifest.xml` file with the appropriate components. This guide walks you through setting up `FileChooserActivity` and `LocalStorageProvider` with proper intent filters and attributes.
+
+## Configuration Steps
+
+<Steps>
+  <Step title="Add FileChooserActivity">
+    Add the `FileChooserActivity` to your manifest with a fully-qualified name. The `label` and `icon` you set will be shown in the "Intent Chooser" dialog.
+
+    ```xml
+    <activity
+        android:name="com.ipaulpro.afilechooser.FileChooserActivity"
+        android:icon="@drawable/ic_chooser"
+        android:enabled="@bool/use_activity"
+        android:exported="true"
+        android:label="@string/choose_file" >
+        <intent-filter>
+            <action android:name="android.intent.action.GET_CONTENT" />
+
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.OPENABLE" />
+
+            <data android:mimeType="*/*" />
+        </intent-filter>
+    </activity>
+    ```
+
+    <Warning>
+      The `android:exported="true"` attribute is **required** for `FileChooserActivity` to be accessible by the system and other apps.
+    </Warning>
+  </Step>
+
+  <Step title="Add LocalStorageProvider (Optional)">
+    If you want to use the Storage Access Framework on API 19+ (KitKat and above), include the `LocalStorageProvider` in your `<application>` tag.
+
+    ```xml
+    <provider
+        android:name="com.ianhanniballake.localstorage.LocalStorageProvider"
+        android:authorities="com.ianhanniballake.localstorage.documents"
+        android:enabled="@bool/use_provider"
+        android:exported="true"
+        android:grantUriPermissions="true"
+        android:permission="android.permission.MANAGE_DOCUMENTS" >
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+    </provider>
+    ```
+
+    <Note>
+      Like a `ContentProvider`, the `DocumentProvider` `authority` must be **unique**. You should change `com.ianhanniballake.localstorage.documents` in your manifest, as well as the `LocalStorageProvider.AUTHORITY` field in the source code.
+    </Note>
+  </Step>
+
+  <Step title="Configure API Level-Based Enabling">
+    Using both `FileChooserActivity` and `LocalStorageProvider` together is redundant if you're only trying to ensure your user has access to local storage. Enable/disable based on the API level using boolean resources.
+
+    Create or update `res/values/bools.xml`:
+
+    ```xml
+    <?xml version="1.0" encoding="utf-8"?>
+    <resources>
+        <!-- Use FileChooserActivity for API < 19 -->
+        <bool name="use_activity">true</bool>
+        <!-- Don't use provider on older APIs -->
+        <bool name="use_provider">false</bool>
+    </resources>
+    ```
+
+    Create `res/values-v19/bools.xml` for API 19+:
+
+    ```xml
+    <?xml version="1.0" encoding="utf-8"?>
+    <resources>
+        <!-- Use Storage Access Framework on API 19+ -->
+        <bool name="use_provider">true</bool>
+        <!-- Don't use FileChooserActivity on newer APIs -->
+        <bool name="use_activity">false</bool>
+    </resources>
+    ```
+  </Step>
+
+  <Step title="Verify Configuration">
+    Ensure your manifest includes:
+
+    - `android:exported="true"` on FileChooserActivity
+    - Correct intent-filter with `GET_CONTENT` action
+    - `CATEGORY_OPENABLE` category for both components
+    - Unique authority for LocalStorageProvider if using it
+    - API level-based enabling using `@bool/use_activity` and `@bool/use_provider`
+  </Step>
+</Steps>
+
+## Required Attributes
+
+### FileChooserActivity
+
+| Attribute | Value | Description |
+|-----------|-------|-------------|
+| `android:name` | `com.ipaulpro.afilechooser.FileChooserActivity` | Fully-qualified class name |
+| `android:exported` | `true` | **Required** - Makes activity accessible to other apps |
+| `android:enabled` | `@bool/use_activity` | Enable/disable based on API level |
+| `android:label` | Custom string resource | Shown in Intent Chooser dialog |
+| `android:icon` | Custom drawable resource | Shown in Intent Chooser dialog |
+
+### LocalStorageProvider
+
+| Attribute | Value | Description |
+|-----------|-------|-------------|
+| `android:name` | `com.ianhanniballake.localstorage.LocalStorageProvider` | Fully-qualified class name |
+| `android:authorities` | **Unique authority** | Must be unique across all apps |
+| `android:exported` | `true` | Makes provider accessible to system |
+| `android:enabled` | `@bool/use_provider` | Enable/disable based on API level |
+| `android:grantUriPermissions` | `true` | Allows granting URI permissions |
+| `android:permission` | `android.permission.MANAGE_DOCUMENTS` | Required for DocumentProvider |
+
+## Intent Filter Details
+
+The intent filter allows `FileChooserActivity` to respond to `ACTION_GET_CONTENT` requests:
+
+```xml
+<intent-filter>
+    <action android:name="android.intent.action.GET_CONTENT" />
+    
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.OPENABLE" />
+    
+    <data android:mimeType="*/*" />
+</intent-filter>
+```
+
+- **ACTION_GET_CONTENT**: Allows the activity to provide content selection
+- **CATEGORY_DEFAULT**: Makes it available as a default handler
+- **CATEGORY_OPENABLE**: Indicates that URIs can be opened with `ContentResolver`
+- **mimeType="*/*"**: Accepts all MIME types (can be restricted if needed)
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Handling File Selection" icon="hand-pointer" href="/guides/handling-file-selection">
+    Learn how to launch the file chooser and handle selected files
+  </Card>
+  
+  <Card title="MIME Types" icon="file-code" href="/guides/mime-types">
+    Filter files by MIME type and detect file types
+  </Card>
+</CardGroup>
